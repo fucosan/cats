@@ -4,17 +4,21 @@ import { Repository } from 'typeorm';
 import { Cat } from './cat.entity';
 import { CreateCatDto } from './dto/create-cat.dto';
 import { UpdateCatDto } from './dto/update-cat.dto';
+import { DbResultService } from 'src/common/database-error/db-result.service';
+import { DatabaseError } from 'src/common/database-error/interfaces/db-error.interface';
+import { ResultAsync } from 'neverthrow';
 
 @Injectable()
 export class CatsService {
   constructor(
     @InjectRepository(Cat)
     private catsRepository: Repository<Cat>,
+    private readonly db: DbResultService,
   ) {}
 
-  async create(createCatDto: CreateCatDto): Promise<Cat> {
+  create(createCatDto: CreateCatDto): ResultAsync<Cat, DatabaseError> {
     const cat = this.catsRepository.create(createCatDto);
-    return await this.catsRepository.save(cat);
+    return this.db.wrap(this.catsRepository.save(cat));
   }
 
   async findAll(): Promise<Cat[]> {

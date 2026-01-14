@@ -8,11 +8,15 @@ import {
   Delete,
   HttpCode,
   HttpStatus,
+  ConflictException,
+  ServiceUnavailableException,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { CatsService } from './cats.service';
 import { CreateCatDto } from './dto/create-cat.dto';
 import { UpdateCatDto } from './dto/update-cat.dto';
 import { Cat } from './cat.entity';
+import { DatabaseError } from 'src/common/database-error/interfaces/db-error.interface';
 
 @Controller('cats')
 export class CatsController {
@@ -20,8 +24,21 @@ export class CatsController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  create(@Body() createCatDto: CreateCatDto): Promise<Cat> {
-    return this.catsService.create(createCatDto);
+  async create(@Body() createCatDto: CreateCatDto): Promise<Cat> {
+    const result = await this.catsService.create(createCatDto);
+    return result.match(
+      (cat) => cat,
+      (err: DatabaseError) => {
+        switch (err.kind) {
+          case 'DB_CONFLICT_ERROR':
+            throw new ConflictException(err.message);
+          case 'DB_CONNECTION_ERROR':
+            throw new ServiceUnavailableException(err.message);
+          default:
+            throw new InternalServerErrorException(err.message);
+        }
+      },
+    );
   }
 
   @Get()
